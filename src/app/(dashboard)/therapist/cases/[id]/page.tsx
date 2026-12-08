@@ -25,8 +25,8 @@ import {
   ArrowLeft,
   FileText,
   CheckCircle,
-  ExternalLink,
 } from "lucide-react";
+import { CasePhotoThumbnail } from "@/components/cases/case-photo-thumbnail";
 
 interface TherapistCaseDetailPageProps {
   params: Promise<{ id: string }>;
@@ -57,25 +57,12 @@ async function CaseJoiningPhotos({ caseId }: { caseId: string }) {
       </span>
       <div className="flex flex-wrap gap-3">
         {joiningPhotos.map((photo, i) => (
-          <a
+          <CasePhotoThumbnail
             key={photo.id}
-            href={`/api/cases/${caseId}/photos/${photo.id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-20 h-20 border border-stone-300 bg-stone-100 overflow-hidden group relative block aspect-square rounded-none"
-            title="View full photo"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`/api/cases/${caseId}/photos/${photo.id}`}
-              alt={`Joining photo ${i + 1}`}
-              loading="lazy"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-            />
-            <div className="absolute inset-0 bg-stone-900/30 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
-              <ExternalLink className="w-4 h-4" />
-            </div>
-          </a>
+            src={`/api/cases/${caseId}/photos/${photo.id}`}
+            alt={`Joining photo ${i + 1}`}
+            sizeClass="w-20 h-20"
+          />
         ))}
       </div>
     </div>
@@ -106,21 +93,12 @@ async function CasePresentPhotos({ caseId }: { caseId: string }) {
       </span>
       <div className="flex flex-wrap gap-2">
         {presentPhotos.map((photo, i) => (
-          <a
+          <CasePhotoThumbnail
             key={photo.id}
-            href={`/api/cases/${caseId}/photos/${photo.id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-16 h-16 border border-stone-300 overflow-hidden block aspect-square rounded-none"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`/api/cases/${caseId}/photos/${photo.id}`}
-              alt={`Present photo ${i + 1}`}
-              loading="lazy"
-              className="w-full h-full object-cover"
-            />
-          </a>
+            src={`/api/cases/${caseId}/photos/${photo.id}`}
+            alt={`Present photo ${i + 1}`}
+            sizeClass="w-16 h-16"
+          />
         ))}
       </div>
     </div>
@@ -347,7 +325,7 @@ export default async function TherapistCaseDetailPage({
     <DashboardShell user={currentUser} title={`Case ${caseRecord.patientId || caseRecord.caseNumber}`}>
       <div className="space-y-6 max-w-5xl mx-auto pb-12">
         {/* Top Navigation & Action Bar */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-stone-200 pb-4">
+        <div className="flex flex-col gap-4 border-b border-stone-200 pb-4">
           <div className="space-y-2">
             <Link
               href="/therapist/dashboard"
@@ -357,7 +335,7 @@ export default async function TherapistCaseDetailPage({
               <span>My Patients</span>
             </Link>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-mono font-bold text-stone-900 tracking-tight shrink-0">
                 {caseRecord.patientId || caseRecord.caseNumber}
               </h1>
@@ -366,7 +344,7 @@ export default async function TherapistCaseDetailPage({
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   data-testid="status-badge"
-                  className={`inline-flex items-center justify-center h-[32px] min-h-[32px] px-3 text-xs font-bold uppercase tracking-wider border rounded-none whitespace-nowrap text-center ${
+                  className={`inline-flex items-center justify-center h-[30px] min-h-[30px] px-2.5 text-[11px] font-bold uppercase tracking-wider border rounded-none whitespace-nowrap text-center ${
                     isClosed
                       ? "bg-stone-100 text-stone-700 border-stone-300"
                       : "bg-emerald-100 text-emerald-800 border-emerald-300"
@@ -376,7 +354,7 @@ export default async function TherapistCaseDetailPage({
                 </span>
                 <span
                   data-testid="service-badge"
-                  className="inline-flex items-center justify-center h-[32px] min-h-[32px] px-3 text-xs font-bold uppercase tracking-wider border rounded-none whitespace-nowrap text-center bg-emerald-50 text-emerald-800 border-emerald-200"
+                  className="inline-flex items-center justify-center h-[30px] min-h-[30px] px-2.5 text-[11px] font-bold uppercase tracking-wider border rounded-none whitespace-nowrap text-center bg-emerald-50 text-emerald-800 border-emerald-200"
                 >
                   {serviceLabel}
                 </span>
@@ -388,19 +366,19 @@ export default async function TherapistCaseDetailPage({
             </p>
           </div>
 
-          {/* Action buttons: Dedicated row on mobile, side-by-side without truncate */}
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          {/* Action buttons: Clean full-width row without clipping */}
+          <div className="flex flex-wrap items-center gap-2.5 w-full">
             <Link
               href={`/therapist/cases/${caseRecord.id}/report`}
               data-testid="progress-report-btn"
-              className="inline-flex items-center justify-center h-[44px] min-h-[44px] px-4 text-xs font-semibold uppercase tracking-wider border border-stone-300 hover:bg-stone-100 text-stone-800 rounded-none transition-colors gap-1.5 flex-1 sm:flex-initial text-center whitespace-nowrap"
+              className="inline-flex items-center justify-center h-[44px] min-h-[44px] px-3.5 text-xs font-semibold uppercase tracking-wider border border-stone-300 hover:bg-stone-100 text-stone-800 rounded-none transition-colors gap-1.5 flex-1 min-w-[140px] text-center whitespace-nowrap"
             >
               <FileText className="w-4 h-4 text-stone-600 shrink-0" />
-              <span>Progress report</span>
+              <span>Progress Report</span>
             </Link>
 
             {!isClosed && (
-              <div className="flex-1 sm:flex-initial">
+              <div className="flex-1 min-w-[130px]">
                 <CloseCaseModal
                   caseId={caseRecord.id}
                   patientId={caseRecord.patientId || caseRecord.caseNumber}
@@ -412,8 +390,8 @@ export default async function TherapistCaseDetailPage({
         </div>
 
         {/* Patient & Intake Details Card (First Paint Immediate) */}
-        <div className="bg-white border border-stone-200 p-6 rounded-none shadow-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+        <div className="bg-white border border-stone-200 p-4 sm:p-5 rounded-none shadow-xs">
+          <div className="grid grid-cols-2 gap-4 text-xs">
             <div>
               <span className="text-[10px] uppercase font-bold text-stone-400 block">
                 Patient Name
@@ -449,7 +427,7 @@ export default async function TherapistCaseDetailPage({
           </div>
 
           {/* Clinical Complaint & Condition */}
-          <div className="mt-4 pt-4 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="mt-4 pt-4 border-t border-stone-100 grid grid-cols-1 gap-4 text-xs">
             <div>
               <span className="text-[10px] uppercase font-bold text-stone-400 block">
                 Problem

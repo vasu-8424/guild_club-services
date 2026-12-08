@@ -251,7 +251,7 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
             <span>Back to Cases</span>
           </Link>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col gap-3">
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="font-mono text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -265,13 +265,13 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full">
               <Link
                 href={`/admin/cases/${caseRecord.id}/report`}
                 data-testid="admin-progress-report-btn"
                 className="inline-flex items-center justify-center min-h-[44px] h-[44px] gap-1.5 border border-slate-300 hover:bg-slate-100 text-slate-800 px-4 text-xs font-semibold uppercase tracking-wider rounded-none transition-colors whitespace-nowrap"
               >
-                <FileText className="w-4 h-4 text-slate-600" />
+                <FileText className="w-4 h-4 text-slate-600 shrink-0" />
                 <span>Progress report</span>
               </Link>
             </div>
@@ -279,7 +279,7 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
         </div>
 
         {/* Read-Only Month Calendar for Admin */}
-        <div className="bg-white border border-slate-200 p-5 rounded-none shadow-xs">
+        <div className="bg-white border border-slate-200 p-4 rounded-none shadow-xs">
           <MonthCalendar
             caseId={caseRecord.id}
             startDate={caseRecord.startDate || formatToISTDateString(caseRecord.createdAt)}
@@ -290,10 +290,10 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
           />
         </div>
 
-        {/* 2-Column Layout: Left Tabbed Details (2/3) + Right Side Panel (1/3) */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Tabbed Overview | Sessions | Notes | History */}
-          <div className="lg:col-span-2">
+        {/* Single-Column Mobile-First Stack: Client & Therapist Info + Tabbed Details */}
+        <div className="flex flex-col gap-5">
+          {/* Tabbed Overview | Sessions | Notes | History */}
+          <div className="w-full min-w-0">
             <CaseDetailTabs
               sessionsCount={sessionsList.length}
               notesCount={notesList.length}
@@ -372,35 +372,35 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
             />
           </div>
 
-          {/* Right Side Panel: Client and Assigned Therapist */}
-          <div className="space-y-5">
+          {/* Client and Assigned Therapist Cards */}
+          <div className="space-y-4 w-full min-w-0">
             {/* Client Info Card */}
-            <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-3.5">
+            <div className="rounded-xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-3">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                <User className="h-4 w-4 text-teal-700" />
+                <User className="h-4 w-4 text-teal-700 shrink-0" />
                 <h3 className="text-sm font-semibold text-slate-900">
                   Client Details
                 </h3>
               </div>
 
               <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-slate-50">
-                  <span className="text-slate-500">Name:</span>
-                  <span className="font-semibold text-slate-900">{caseRecord.clientName}</span>
+                <div className="flex items-start justify-between gap-3 py-1 border-b border-slate-50">
+                  <span className="text-slate-500 shrink-0">Name:</span>
+                  <span className="font-semibold text-slate-900 text-right break-words min-w-0">{caseRecord.clientName}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-50">
-                  <span className="text-slate-500">Age & Gender:</span>
-                  <span className="text-slate-800">
+                <div className="flex items-start justify-between gap-3 py-1 border-b border-slate-50">
+                  <span className="text-slate-500 shrink-0">Age & Gender:</span>
+                  <span className="text-slate-800 text-right capitalize">
                     {caseRecord.clientAge} yrs, {caseRecord.clientGender}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-50">
-                  <span className="text-slate-500">Phone:</span>
-                  <span className="font-mono text-slate-800">{caseRecord.clientPhone}</span>
+                <div className="flex items-start justify-between gap-3 py-1 border-b border-slate-50">
+                  <span className="text-slate-500 shrink-0">Phone:</span>
+                  <span className="font-mono text-slate-800 text-right break-all min-w-0">{caseRecord.clientPhone}</span>
                 </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-500">Email:</span>
-                  <span className="font-mono text-slate-800 truncate max-w-[150px]">
+                <div className="flex items-start justify-between gap-3 py-1">
+                  <span className="text-slate-500 shrink-0">Email:</span>
+                  <span className="font-mono text-slate-800 text-right break-all min-w-0">
                     {caseRecord.clientEmail || "—"}
                   </span>
                 </div>
@@ -408,9 +408,9 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
             </div>
 
             {/* Assigned Therapist Card */}
-            <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-3.5">
+            <div className="rounded-xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-3">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                <Stethoscope className="h-4 w-4 text-teal-700" />
+                <Stethoscope className="h-4 w-4 text-teal-700 shrink-0" />
                 <h3 className="text-sm font-semibold text-slate-900">
                   Assigned Therapist
                 </h3>
@@ -418,15 +418,15 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
 
               {caseRecord.therapistName ? (
                 <div className="space-y-2 text-xs">
-                  <div className="flex justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-500">Practitioner:</span>
-                    <span className="font-semibold text-slate-900">
+                  <div className="flex items-start justify-between gap-3 py-1 border-b border-slate-50">
+                    <span className="text-slate-500 shrink-0">Practitioner:</span>
+                    <span className="font-semibold text-slate-900 text-right break-words min-w-0">
                       {formatUserName(caseRecord.therapistName, caseRecord.therapistDeletedAt)}
                     </span>
                   </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Email:</span>
-                    <span className="font-mono text-slate-800 truncate max-w-[150px]">
+                  <div className="flex items-start justify-between gap-3 py-1">
+                    <span className="text-slate-500 shrink-0">Email:</span>
+                    <span className="font-mono text-slate-800 text-right break-all min-w-0">
                       {caseRecord.therapistEmail}
                     </span>
                   </div>

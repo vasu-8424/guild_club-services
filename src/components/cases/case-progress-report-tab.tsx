@@ -191,7 +191,7 @@ export function CaseProgressReportTab({
   return (
     <div className="space-y-6 text-left" data-testid="progress-report-tab-content">
       {/* Top Banner / Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-stone-200 p-4 rounded-none shadow-xs">
+      <div className="flex flex-col items-stretch gap-3 bg-white border border-stone-200 p-4 rounded-none shadow-xs">
         <div>
           <h2 className="text-base font-bold uppercase tracking-tight text-stone-900 flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#0B7A63]" />
@@ -207,7 +207,7 @@ export function CaseProgressReportTab({
             type="button"
             data-testid="write-report-btn"
             onClick={handleStartNewReport}
-            className="inline-flex items-center gap-1.5 bg-[#0B7A63] hover:bg-[#096350] text-white px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-none transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#0B7A63] hover:bg-[#096350] text-white px-4 py-2.5 min-h-[44px] text-xs font-semibold uppercase tracking-wider rounded-none transition-colors w-full sm:w-auto self-start"
           >
             <Plus className="w-4 h-4" />
             <span>Write Report</span>
@@ -239,7 +239,7 @@ export function CaseProgressReportTab({
       {isWriting && (
         <div
           data-testid="report-writing-form"
-          className="bg-white border-2 border-[#0B7A63] p-6 rounded-none shadow-md space-y-5"
+          className="bg-white border-2 border-[#0B7A63] p-4 sm:p-5 rounded-none shadow-md space-y-5"
         >
           <div className="flex items-center justify-between border-b border-stone-200 pb-3">
             <div>
@@ -393,18 +393,18 @@ export function CaseProgressReportTab({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-stone-200">
+          <div className="flex flex-col items-stretch gap-3 pt-4 border-t border-stone-200">
             <span className="text-[11px] text-stone-500">
               {editingStatus === "submitted"
                 ? "Edits within 24 hours of submission create a new version."
                 : "Drafts remain private until submitted."}
             </span>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full justify-end">
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-4 py-2 border border-stone-300 text-stone-700 hover:bg-stone-100 text-xs font-semibold uppercase tracking-wider rounded-none"
+                className="px-4 py-2.5 min-h-[44px] border border-stone-300 text-stone-700 hover:bg-stone-100 text-xs font-semibold uppercase tracking-wider rounded-none whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Cancel
               </button>
@@ -415,7 +415,7 @@ export function CaseProgressReportTab({
                   data-testid="save-draft-btn"
                   disabled={loading}
                   onClick={handleSaveDraft}
-                  className="px-4 py-2 border border-stone-800 text-stone-900 hover:bg-stone-100 text-xs font-semibold uppercase tracking-wider rounded-none disabled:opacity-50"
+                  className="px-4 py-2.5 min-h-[44px] border border-stone-800 text-stone-900 hover:bg-stone-100 text-xs font-semibold uppercase tracking-wider rounded-none disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {loading ? "Saving..." : "Save Draft"}
                 </button>
@@ -426,7 +426,7 @@ export function CaseProgressReportTab({
                 data-testid="submit-report-btn"
                 disabled={loading}
                 onClick={handleSubmitReport}
-                className="bg-[#0B7A63] hover:bg-[#096350] text-white px-5 py-2 text-xs font-semibold uppercase tracking-wider rounded-none disabled:opacity-50 transition-colors"
+                className="bg-[#0B7A63] hover:bg-[#096350] text-white px-5 py-2.5 min-h-[44px] text-xs font-semibold uppercase tracking-wider rounded-none disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {loading
                   ? "Submitting..."

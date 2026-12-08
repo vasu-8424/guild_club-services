@@ -136,9 +136,9 @@ export async function writingAssistAction(
   const startTime = Date.now();
 
   try {
-    // 6. Invoke provider with 15-second server timeout
+    // 6. Invoke provider with 25-second server timeout
     const timeoutPromise = new Promise<{ correctedMaskedText: string; suggestions?: WritingSuggestion[] }>((_, reject) => {
-      setTimeout(() => reject(new Error("Timeout")), 15000);
+      setTimeout(() => reject(new Error("Timeout")), 25000);
     });
 
     const callPromise = callProvider({
@@ -287,10 +287,21 @@ Strict requirements:
 Text to review:
 ${maskedText}`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash",
-      contents: prompt,
-    });
+    let response;
+    try {
+      response = await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingBudget: 0 },
+        },
+      });
+    } catch {
+      response = await ai.models.generateContent({
+        model: "gemini-3.5-flash-lite",
+        contents: prompt,
+      });
+    }
 
     const reply = response.text || "";
 

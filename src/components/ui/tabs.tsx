@@ -35,7 +35,7 @@ export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "group inline-flex items-center justify-center gap-2 border-b-2 px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-none transition-all duration-150 min-h-[44px] cursor-pointer touch-manipulation select-none shrink-0 sm:flex-1",
+              "group inline-flex items-center justify-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold rounded-none transition-all duration-150 min-h-[44px] cursor-pointer touch-manipulation select-none shrink-0 whitespace-nowrap",
               isActive
                 ? "border-[#0B7A63] text-[#0B7A63] bg-[#0B7A63]/5"
                 : "border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50"

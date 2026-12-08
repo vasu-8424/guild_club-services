@@ -192,7 +192,7 @@ export function SessionRecordPanel({
         </div>
 
         {/* Sub-Tabs: Record Session vs Reason Thread */}
-        <div className="flex border-b border-stone-200 bg-stone-50 px-6 pt-2">
+        <div className="flex border-b border-stone-200 bg-stone-50 px-4 sm:px-5 pt-2">
           <button
             type="button"
             data-testid="panel-tab-session"
@@ -236,7 +236,7 @@ export function SessionRecordPanel({
         ) : (
           <>
             {/* Status Banner */}
-            <div className="px-6 py-3 border-b border-stone-200">
+            <div className="px-4 sm:px-5 py-3 border-b border-stone-200">
           {isDoneToday ? (
             <div className="flex items-center justify-between bg-emerald-50 border border-emerald-300 p-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
@@ -261,7 +261,7 @@ export function SessionRecordPanel({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSave} className="flex-1 p-6 space-y-5">
+        <form onSubmit={handleSave} className="flex-1 p-4 sm:p-5 space-y-5">
           {errorMessage && (
             <div className="p-3 bg-red-50 border border-red-300 text-red-800 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
@@ -400,7 +400,7 @@ export function SessionRecordPanel({
 
           {/* Sticky Action Bar above keyboard and tab bar */}
           <div
-            className="sticky bottom-0 z-20 bg-white/95 backdrop-blur-md pt-3 pb-3 border-t border-stone-200 flex items-center justify-between gap-3 shadow-[0_-2px_8px_rgba(15,23,42,0.06)]"
+            className="sticky bottom-0 z-20 bg-white pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-stone-200 flex items-center justify-between gap-3 shadow-[0_-2px_8px_rgba(15,23,42,0.06)]"
             style={{ bottom: keyboardOffset > 0 ? `${keyboardOffset}px` : 0 }}
           >
             {isReadOnly ? (

@@ -100,6 +100,9 @@ ${maskedText}`;
       const responseStream = await ai.models.generateContentStream({
         model: "gemini-3.5-flash",
         contents: prompt,
+        config: {
+          thinkingConfig: { thinkingBudget: 0 },
+        },
       });
 
       const encoder = new TextEncoder();

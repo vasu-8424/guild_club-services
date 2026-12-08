@@ -140,7 +140,7 @@ export function CaseStatusCard({
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Advance Case Status
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 <Select
                   data-testid="case-status-select"
                   value={newStatus}
@@ -184,7 +184,7 @@ export function CaseStatusCard({
                   Closing a case marks it as completed, records the clinical outcome, and queues notification emails.
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3">
                   <Select
                     data-testid="case-outcome-select"
                     label="Clinical Outcome"
