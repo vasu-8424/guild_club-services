@@ -71,10 +71,15 @@ export function AdminRowActions({
 
     setIsToggling(true);
     try {
-      await toggleAdminStatusAction({
+      const res = await toggleAdminStatusAction({
         userId: admin.id,
         isActive: !admin.isActive,
       });
+      if (!res.success) {
+        alert(res.error || "Failed to change status.");
+      } else {
+        router.refresh();
+      }
     } catch {
       alert("Failed to change status. Please try again.");
     } finally {

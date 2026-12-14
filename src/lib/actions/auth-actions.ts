@@ -186,31 +186,32 @@ export async function loginAction(data: LoginInput): Promise<AuthActionResult> {
       if (record?.id) {
         therapistLoginRecordId = record.id;
 
-        await recordEvent(db, {
-          eventType: "therapist_signed_in",
-          actorId: user.id,
-          actorRole: user.role,
-          targetUserId: user.id,
-          metadata: {
-            loginRecordId: record.id,
-            branchId: branchIdToRecord,
-            ipAddress: clientIp,
-            timestamp: new Date().toISOString(),
-          },
-        });
-
-        // Also record legacy therapist_login for existing consumers
-        await recordEvent(db, {
-          eventType: "therapist_login",
-          actorId: user.id,
-          actorRole: user.role,
-          targetUserId: user.id,
-          metadata: {
-            loginRecordId: record.id,
-            ipAddress: clientIp,
-            timestamp: new Date().toISOString(),
-          },
-        });
+        await Promise.all([
+          recordEvent(db, {
+            eventType: "therapist_signed_in",
+            actorId: user.id,
+            actorRole: user.role,
+            targetUserId: user.id,
+            metadata: {
+              loginRecordId: record.id,
+              branchId: branchIdToRecord,
+              ipAddress: clientIp,
+              timestamp: new Date().toISOString(),
+            },
+          }),
+          // Also record legacy therapist_login for existing consumers
+          recordEvent(db, {
+            eventType: "therapist_login",
+            actorId: user.id,
+            actorRole: user.role,
+            targetUserId: user.id,
+            metadata: {
+              loginRecordId: record.id,
+              ipAddress: clientIp,
+              timestamp: new Date().toISOString(),
+            },
+          }),
+        ]);
 
         const cookieStore = await cookies();
         cookieStore.set("gcs_latest_login_id", record.id, {
@@ -435,59 +436,71 @@ export async function logoutAction(locationData?: LogoutLocationData | FormData)
           loc?.locationStatus ||
           (hasCoords ? "captured" : "not_captured");
 
+        const postTasks: Promise<unknown>[] = [];
+
         if (targetRecordId) {
-          await db
-            .update(loginRecords)
-            .set({
-              loggedOutAt: now,
-              signedOutAt: now,
-              signOutLatitude: hasCoords ? String(loc!.latitude) : null,
-              signOutLongitude: hasCoords ? String(loc!.longitude) : null,
-              signOutAccuracyMeters: loc?.accuracyMeters
-                ? Math.round(Number(loc.accuracyMeters))
-                : null,
-              signOutLocationStatus: status,
-            })
-            .where(eq(loginRecords.id, targetRecordId));
+          postTasks.push(
+            db
+              .update(loginRecords)
+              .set({
+                loggedOutAt: now,
+                signedOutAt: now,
+                signOutLatitude: hasCoords ? String(loc!.latitude) : null,
+                signOutLongitude: hasCoords ? String(loc!.longitude) : null,
+                signOutAccuracyMeters: loc?.accuracyMeters
+                  ? Math.round(Number(loc.accuracyMeters))
+                  : null,
+                signOutLocationStatus: status,
+              })
+              .where(eq(loginRecords.id, targetRecordId))
+          );
         }
 
         if (session.role === "therapist") {
           if (hasCoords) {
-            await recordEvent(db, {
-              eventType: "therapist_sign_out_location_captured",
+            postTasks.push(
+              recordEvent(db, {
+                eventType: "therapist_sign_out_location_captured",
+                actorId: session.userId,
+                actorRole: session.role,
+                targetUserId: session.userId,
+                metadata: {
+                  loginRecordId: targetRecordId,
+                  status: "captured",
+                  timestamp: now.toISOString(),
+                },
+              })
+            );
+          }
+
+          postTasks.push(
+            recordEvent(db, {
+              eventType: "therapist_signed_out",
               actorId: session.userId,
               actorRole: session.role,
               targetUserId: session.userId,
               metadata: {
                 loginRecordId: targetRecordId,
-                status: "captured",
+                signOutLocationStatus: status,
                 timestamp: now.toISOString(),
               },
-            });
-          }
+            })
+          );
+        }
 
-          await recordEvent(db, {
-            eventType: "therapist_signed_out",
+        postTasks.push(
+          recordEvent(db, {
+            eventType: "user_logged_out",
             actorId: session.userId,
             actorRole: session.role,
             targetUserId: session.userId,
             metadata: {
-              loginRecordId: targetRecordId,
-              signOutLocationStatus: status,
               timestamp: now.toISOString(),
             },
-          });
-        }
+          })
+        );
 
-        await recordEvent(db, {
-          eventType: "user_logged_out",
-          actorId: session.userId,
-          actorRole: session.role,
-          targetUserId: session.userId,
-          metadata: {
-            timestamp: now.toISOString(),
-          },
-        });
+        await Promise.all(postTasks);
       }
     }
     cookieStore.delete("gcs_latest_login_id");

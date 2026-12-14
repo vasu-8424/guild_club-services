@@ -74,10 +74,15 @@ export function TherapistRowActions({
 
     setIsToggling(true);
     try {
-      await toggleTherapistStatusAction({
+      const res = await toggleTherapistStatusAction({
         userId: therapist.id,
         isActive: !therapist.isActive,
       });
+      if (!res.success) {
+        alert(res.error || "Failed to change status.");
+      } else {
+        router.refresh();
+      }
     } catch {
       alert("Failed to change status. Please try again.");
     } finally {

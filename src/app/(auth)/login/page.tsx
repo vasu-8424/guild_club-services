@@ -50,8 +50,7 @@ function LoginForm() {
             redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//")
               ? redirectParam
               : res.redirectTo || "/admin/dashboard";
-          router.push(dest);
-          router.refresh();
+          router.replace(dest);
           return;
         } else {
           if (res.fieldErrors) setFieldErrors(res.fieldErrors);
@@ -80,8 +79,7 @@ function LoginForm() {
         redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//")
           ? redirectParam
           : actionRes.redirectTo || "/admin/dashboard";
-      router.push(dest);
-      router.refresh();
+      router.replace(dest);
     } catch (err: any) {
       setGeneralError(err.message || "An unexpected error occurred. Please try again.");
       setIsLoading(false);

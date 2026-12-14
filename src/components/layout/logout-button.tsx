@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { logoutAction } from "@/lib/actions/auth-actions";
 import { Icons } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +61,27 @@ export function LogoutButton({
 
   const performFinalRedirect = async () => {
     await clearClientCachesAndCookies();
-    window.location.href = "/login";
+    window.location.replace("/login");
+  };
+
+  const callLogoutApi = async (locationData?: {
+    latitude?: number;
+    longitude?: number;
+    accuracyMeters?: number;
+    locationStatus: "captured" | "denied" | "unavailable";
+  }) => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(locationData || {}),
+        keepalive: true,
+        signal: AbortSignal.timeout(3000),
+      });
+    } catch {
+      // ignore timeout/network error and proceed with redirect
+    }
+    await performFinalRedirect();
   };
 
   const handleLogout = async (e: React.MouseEvent) => {
@@ -70,21 +89,13 @@ export function LogoutButton({
     if (loggingOut) return;
     setLoggingOut(true);
 
-    // Pre-clear client caches
-    await clearClientCachesAndCookies();
-
-    // If user is not therapist, logout directly
+    // If user is not therapist, logout immediately via REST
     if (role !== "therapist") {
-      try {
-        await logoutAction();
-      } catch {
-        // If network fails, direct redirect anyway
-        await performFinalRedirect();
-      }
+      await callLogoutApi();
       return;
     }
 
-    // Therapist: ask for location before signing out with a max 5 second timeout
+    // Therapist: quick location check (max 1.4s) so logout never feels sluggish
     let finished = false;
 
     const performLogout = async (locationData?: {
@@ -95,19 +106,14 @@ export function LogoutButton({
     }) => {
       if (finished) return;
       finished = true;
-      try {
-        await logoutAction(locationData);
-      } catch {
-        await performFinalRedirect();
-      }
+      await callLogoutApi(locationData);
     };
 
-    // Hard fallback timeout (5.2 seconds) to ensure logout is NEVER blocked by location
     const fallbackTimer = setTimeout(() => {
       if (!finished) {
         performLogout({ locationStatus: "unavailable" });
       }
-    }, 5200);
+    }, 1400);
 
     if (typeof window !== "undefined" && navigator?.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -128,8 +134,9 @@ export function LogoutButton({
           });
         },
         {
-          enableHighAccuracy: true,
-          timeout: 5000,
+          enableHighAccuracy: false,
+          timeout: 1200,
+          maximumAge: 60000,
         }
       );
     } else {
