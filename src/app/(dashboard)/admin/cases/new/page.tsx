@@ -1,16 +1,43 @@
 import Link from "next/link";
-import { eq, and, ne, isNotNull, isNull, sql } from "drizzle-orm";
+import { eq, and, ne, isNotNull, isNull, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users, therapistProfiles, cases } from "@/db/schema";
 import { requireRole } from "@/lib/session";
+import { getScope } from "@/lib/scope";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { CreateCaseForm } from "./create-case-form";
 import { ArrowLeft } from "lucide-react";
 
 export default async function NewCasePage() {
   const currentUser = await requireRole("admin", "super_admin");
+  const scope = await getScope(currentUser);
+  const branchFilterIds = scope.activeBranchId
+    ? [scope.activeBranchId]
+    : scope.isSuperAdmin
+    ? null
+    : scope.allowedBranchIds;
 
-  // Fetch active therapists (excluding deleted)
+  const therapistConditions = [
+    eq(users.role, "therapist"),
+    eq(users.isActive, true),
+    isNull(users.deletedAt),
+  ];
+  if (branchFilterIds !== null) {
+    if (branchFilterIds.length === 0) {
+      therapistConditions.push(sql`1=0`);
+    } else {
+      therapistConditions.push(
+        sql`EXISTS (
+          SELECT 1 FROM user_branches ub
+          WHERE ub.user_id = ${users.id}
+            AND ub.removed_at IS NULL
+            AND ub.branch_id IN (${sql.join(branchFilterIds.map((b) => sql`${b}::uuid`), sql`, `)})
+        )`
+      );
+    }
+  }
+
+  // Fetch active therapists in active branch (excluding deleted)
   const activeTherapists = await db
     .select({
       id: users.id,
@@ -20,22 +47,29 @@ export default async function NewCasePage() {
     })
     .from(users)
     .innerJoin(therapistProfiles, eq(users.id, therapistProfiles.userId))
-    .where(and(eq(users.role, "therapist"), eq(users.isActive, true), isNull(users.deletedAt)))
+    .where(and(...therapistConditions))
     .orderBy(users.name);
 
-  // Fetch their open case count
+  // Fetch their open case count (scoped to active branch)
+  const openCountConditions = [
+    isNotNull(cases.currentTherapistId),
+    ne(cases.status, "completed"),
+  ];
+  if (branchFilterIds !== null) {
+    if (branchFilterIds.length === 0) {
+      openCountConditions.push(sql`1=0`);
+    } else {
+      openCountConditions.push(inArray(cases.branchId, branchFilterIds));
+    }
+  }
+
   const openCasesCounts = await db
     .select({
       therapistId: cases.currentTherapistId,
       count: sql<number>`count(*)::int`,
     })
     .from(cases)
-    .where(
-      and(
-        isNotNull(cases.currentTherapistId),
-        ne(cases.status, "completed")
-      )
-    )
+    .where(and(...openCountConditions))
     .groupBy(cases.currentTherapistId);
 
   const openCasesMap = new Map<string, number>();

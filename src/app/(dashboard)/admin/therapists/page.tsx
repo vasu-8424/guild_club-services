@@ -1,7 +1,8 @@
 import { requireRole } from "@/lib/session";
+import { getScope } from "@/lib/scope";
 import { db } from "@/db";
-import { users, therapistProfiles, cases } from "@/db/schema";
-import { eq, isNull, isNotNull, ne, and, or, sql } from "drizzle-orm";
+import { users, therapistProfiles, cases, userBranches } from "@/db/schema";
+import { eq, isNull, isNotNull, ne, and, inArray, sql } from "drizzle-orm";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -20,19 +21,36 @@ export default async function TherapistsPage({
 }: TherapistsPageProps) {
   const currentUser = await requireRole("admin", "super_admin");
   const isSuperAdmin = currentUser.role === "super_admin";
+  const scope = await getScope(currentUser);
 
   const resolvedParams = await searchParams;
   const showDeleted = isSuperAdmin && resolvedParams.showDeleted === "true";
 
+  const branchFilterIds = scope.activeBranchId
+    ? [scope.activeBranchId]
+    : isSuperAdmin
+    ? null
+    : scope.allowedBranchIds;
+
   // Build the query condition based on role and showDeleted toggle
-  let whereCondition;
-  if (showDeleted) {
-    whereCondition = eq(users.role, "therapist");
-  } else {
-    whereCondition = and(
-      eq(users.role, "therapist"),
-      isNull(users.deletedAt)
-    );
+  const baseConditions = [eq(users.role, "therapist")];
+  if (!showDeleted) {
+    baseConditions.push(isNull(users.deletedAt));
+  }
+
+  if (branchFilterIds !== null) {
+    if (branchFilterIds.length === 0) {
+      baseConditions.push(sql`1=0`);
+    } else {
+      baseConditions.push(
+        sql`EXISTS (
+          SELECT 1 FROM user_branches ub
+          WHERE ub.user_id = ${users.id}
+            AND ub.removed_at IS NULL
+            AND ub.branch_id IN (${sql.join(branchFilterIds.map((b) => sql`${b}::uuid`), sql`, `)})
+        )`
+      );
+    }
   }
 
   // Fetch therapists with profiles
@@ -49,22 +67,29 @@ export default async function TherapistsPage({
     })
     .from(users)
     .innerJoin(therapistProfiles, eq(users.id, therapistProfiles.userId))
-    .where(whereCondition)
+    .where(and(...baseConditions))
     .orderBy(users.name);
 
-  // Count active cases for each therapist (all non-completed cases)
+  // Count active cases for each therapist (all non-completed cases, scoped to active branch)
+  const caseCountConditions = [
+    isNotNull(cases.currentTherapistId),
+    ne(cases.status, "completed"),
+  ];
+  if (branchFilterIds !== null) {
+    if (branchFilterIds.length === 0) {
+      caseCountConditions.push(sql`1=0`);
+    } else {
+      caseCountConditions.push(inArray(cases.branchId, branchFilterIds));
+    }
+  }
+
   const activeCasesCounts = await db
     .select({
       therapistId: cases.currentTherapistId,
       count: sql<number>`count(*)::int`,
     })
     .from(cases)
-    .where(
-      and(
-        isNotNull(cases.currentTherapistId),
-        ne(cases.status, "completed")
-      )
-    )
+    .where(and(...caseCountConditions))
     .groupBy(cases.currentTherapistId);
 
   const openCasesMap = new Map<string, number>();

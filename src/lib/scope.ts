@@ -144,10 +144,10 @@ export async function getScope(
   const hasSelectedBranch = activeBranch !== null;
 
   const canAccessBranch = (branchId: string | null | undefined): boolean => {
-    if (!branchId) return true;
     if (user.role === "super_admin") return true;
-    if (activeBranchId && branchId === activeBranchId) {
-      return true;
+    if (!branchId) return false;
+    if (activeBranchId) {
+      return branchId === activeBranchId;
     }
     return allowedBranchIds.includes(branchId);
   };

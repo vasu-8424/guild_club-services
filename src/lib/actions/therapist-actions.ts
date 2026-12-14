@@ -31,6 +31,33 @@ export type ActionResponse<T = unknown> = {
   openCases?: Array<{ id: string; caseNumber: string; status: string }>;
 };
 
+async function isTherapistInAdminScope(
+  currentUser: Awaited<ReturnType<typeof requireRole>>,
+  therapistId: string
+): Promise<boolean> {
+  if (currentUser.role === "super_admin") return true;
+  const scope = await getScope(currentUser);
+  const branchFilterIds = scope.activeBranchId
+    ? [scope.activeBranchId]
+    : scope.allowedBranchIds;
+
+  if (branchFilterIds.length === 0) return false;
+
+  const [membership] = await db
+    .select({ id: userBranches.id })
+    .from(userBranches)
+    .where(
+      and(
+        eq(userBranches.userId, therapistId),
+        isNull(userBranches.removedAt),
+        inArray(userBranches.branchId, branchFilterIds)
+      )
+    )
+    .limit(1);
+
+  return Boolean(membership);
+}
+
 /**
  * Admin / Super Admin: Register a new Therapist.
  * - Password typed manually
@@ -91,18 +118,87 @@ export async function createTherapistAction(
     }
   }
 
-  // Check email uniqueness among non-deleted users
+  // Check if a non-deleted user with this email already exists
   const [existing] = await db
-    .select({ id: users.id })
+    .select({
+      id: users.id,
+      role: users.role,
+      email: users.email,
+      name: users.name,
+    })
     .from(users)
     .where(and(eq(users.email, email), isNull(users.deletedAt)))
     .limit(1);
 
   if (existing) {
-    return {
-      success: false,
-      error: "A user with this email address already exists.",
-    };
+    if (existing.role !== "therapist") {
+      return {
+        success: false,
+        error: "A user with this email address already exists.",
+      };
+    }
+
+    // Therapist already exists in another branch: link them to the new branch(es)
+    const existingBranches = await db
+      .select({ branchId: userBranches.branchId })
+      .from(userBranches)
+      .where(
+        and(
+          eq(userBranches.userId, existing.id),
+          isNull(userBranches.removedAt)
+        )
+      );
+    const assignedBranchSet = new Set(existingBranches.map((b) => b.branchId));
+    const newBranchIds = targetBranchIds.filter((bId) => !assignedBranchSet.has(bId));
+
+    if (newBranchIds.length === 0) {
+      return {
+        success: false,
+        error: "This therapist is already assigned to this branch.",
+      };
+    }
+
+    try {
+      await db.transaction(async (tx) => {
+        await tx.insert(userBranches).values(
+          newBranchIds.map((branchId) => ({
+            userId: existing.id,
+            branchId,
+            roleInBranch: "therapist" as const,
+            assignedBy: currentUser.id,
+          }))
+        );
+
+        await recordEvent(tx, {
+          eventType: "therapist_updated",
+          actorId: currentUser.id,
+          actorRole: currentUser.role,
+          targetUserId: existing.id,
+          metadata: {
+            addedBranchIds: newBranchIds,
+            email: existing.email,
+            name: existing.name,
+          },
+        });
+      });
+
+      revalidatePath("/admin/therapists");
+      revalidatePath("/admin/cases/new");
+
+      return {
+        success: true,
+        data: {
+          id: existing.id,
+          email: existing.email,
+        },
+      };
+    } catch (error) {
+      console.error("Failed to assign existing therapist to branch:", error);
+      return {
+        success: false,
+        error: "An unexpected error occurred while assigning the therapist to this branch.",
+      };
+    }
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -231,6 +327,13 @@ export async function editTherapistAction(
       };
     }
 
+    if (!(await isTherapistInAdminScope(currentUser, id))) {
+      return {
+        success: false,
+        error: "Forbidden: You cannot edit practitioners outside your branch.",
+      };
+    }
+
     // Verify email uniqueness among other non-deleted accounts
     if (email !== target.email) {
       const [duplicate] = await db
@@ -353,6 +456,13 @@ export async function resetTherapistPasswordAction(
       };
     }
 
+    if (!(await isTherapistInAdminScope(currentUser, userId))) {
+      return {
+        success: false,
+        error: "Forbidden: You cannot reset passwords for practitioners outside your branch.",
+      };
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     await db.transaction(async (tx) => {
@@ -412,7 +522,10 @@ export async function resetTherapistPasswordAction(
 export async function getTherapistOpenCasesAction(
   therapistId: string
 ): Promise<{ id: string; caseNumber: string; status: string }[]> {
-  await requireRole("admin", "super_admin");
+  const currentUser = await requireRole("admin", "super_admin");
+  if (!(await isTherapistInAdminScope(currentUser, therapistId))) {
+    return [];
+  }
 
   const openCases = await db
     .select({
@@ -491,6 +604,13 @@ export async function deleteTherapistAction(
       return {
         success: false,
         error: "This action can only delete therapist accounts.",
+      };
+    }
+
+    if (!(await isTherapistInAdminScope(currentUser, userId))) {
+      return {
+        success: false,
+        error: "Forbidden: You cannot delete practitioners outside your branch.",
       };
     }
 
@@ -591,6 +711,13 @@ export async function toggleTherapistStatusAction(
       return {
         success: false,
         error: "Therapist account not found or has been deleted.",
+      };
+    }
+
+    if (!(await isTherapistInAdminScope(currentUser, userId))) {
+      return {
+        success: false,
+        error: "Forbidden: You cannot modify practitioners outside your branch.",
       };
     }
 

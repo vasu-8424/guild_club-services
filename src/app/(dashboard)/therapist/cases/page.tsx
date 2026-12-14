@@ -1,8 +1,9 @@
 import React from "react";
-import { eq, or, and, desc, inArray } from "drizzle-orm";
+import { eq, or, and, desc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { cases, clients, sessions, progressReports } from "@/db/schema";
 import { requireRole } from "@/lib/session";
+import { getScope } from "@/lib/scope";
 import { getTodayIST } from "@/lib/date-utils";
 import {
   TherapistPatientsTable,
@@ -16,9 +17,16 @@ export const metadata = {
 
 export default async function TherapistCasesPage() {
   const currentUser = await requireRole("therapist");
+  const scope = await getScope(currentUser);
   const todayIST = getTodayIST();
 
-  // 1. Fetch all cases assigned to or created by this therapist
+  const branchCondition = scope.activeBranchId
+    ? eq(cases.branchId, scope.activeBranchId)
+    : scope.allowedBranchIds.length > 0
+    ? inArray(cases.branchId, scope.allowedBranchIds)
+    : sql`1=0`;
+
+  // 1. Fetch all cases assigned to or created by this therapist in the active branch
   const casesList = await db
     .select({
       id: cases.id,
@@ -36,9 +44,12 @@ export default async function TherapistCasesPage() {
     .from(cases)
     .innerJoin(clients, eq(cases.clientId, clients.id))
     .where(
-      or(
-        eq(cases.currentTherapistId, currentUser.id),
-        eq(cases.createdBy, currentUser.id)
+      and(
+        or(
+          eq(cases.currentTherapistId, currentUser.id),
+          eq(cases.createdBy, currentUser.id)
+        ),
+        branchCondition
       )
     )
     .orderBy(desc(cases.createdAt));

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq, and, or, inArray, sql } from "drizzle-orm";
+import { eq, and, or, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   cases,
@@ -11,6 +11,7 @@ import {
   caseNotes,
   caseEvents,
   therapistRoomAssignments,
+  userBranches,
   type CaseStatus,
 } from "@/db/schema";
 import { requireRole, getCurrentUser } from "@/lib/session";
@@ -238,6 +239,7 @@ export async function assignCaseAction(
     const [existingCase] = await db
       .select({
         id: cases.id,
+        branchId: cases.branchId,
         caseNumber: cases.caseNumber,
         category: cases.category,
         priority: cases.priority,
@@ -253,11 +255,18 @@ export async function assignCaseAction(
       return { success: false, error: "Case not found." };
     }
 
+    const scope = await getScope(currentUser);
+    try {
+      scope.assertBranchAccess(existingCase.branchId);
+    } catch {
+      return { success: false, error: "Case not found." };
+    }
+
     if (existingCase.status === "completed") {
       return { success: false, error: "Cannot reassign a closed case." };
     }
 
-    // 2. Verify therapist is active
+    // 2. Verify therapist is active and belongs to the case's branch
     const [therapist] = await db
       .select({
         id: users.id,
@@ -274,6 +283,26 @@ export async function assignCaseAction(
         success: false,
         error: "Cannot assign case to an inactive or non-existent therapist.",
       };
+    }
+
+    if (existingCase.branchId) {
+      const [branchMembership] = await db
+        .select({ id: userBranches.id })
+        .from(userBranches)
+        .where(
+          and(
+            eq(userBranches.userId, therapistId),
+            eq(userBranches.branchId, existingCase.branchId),
+            isNull(userBranches.removedAt)
+          )
+        )
+        .limit(1);
+      if (!branchMembership) {
+        return {
+          success: false,
+          error: "Selected therapist is not assigned to this case's branch.",
+        };
+      }
     }
 
     // Get client name for email
@@ -414,6 +443,7 @@ export async function acceptCaseAction(
     const [targetCase] = await db
       .select({
         id: cases.id,
+        branchId: cases.branchId,
         status: cases.status,
         currentTherapistId: cases.currentTherapistId,
       })
@@ -422,6 +452,13 @@ export async function acceptCaseAction(
       .limit(1);
 
     if (!targetCase) {
+      return { success: false, error: "Case not found." };
+    }
+
+    const scope = await getScope(currentUser);
+    try {
+      scope.assertBranchAccess(targetCase.branchId);
+    } catch {
       return { success: false, error: "Case not found." };
     }
 
@@ -626,6 +663,7 @@ export async function updateCaseStatusAction(
     const [targetCase] = await db
       .select({
         id: cases.id,
+        branchId: cases.branchId,
         status: cases.status,
         currentTherapistId: cases.currentTherapistId,
       })
@@ -634,6 +672,13 @@ export async function updateCaseStatusAction(
       .limit(1);
 
     if (!targetCase) {
+      return { success: false, error: "Case not found." };
+    }
+
+    const scope = await getScope(currentUser);
+    try {
+      scope.assertBranchAccess(targetCase.branchId);
+    } catch {
       return { success: false, error: "Case not found." };
     }
 
@@ -737,6 +782,7 @@ export async function closeCaseAction(
     const [targetCase] = await db
       .select({
         id: cases.id,
+        branchId: cases.branchId,
         caseNumber: cases.caseNumber,
         status: cases.status,
         currentTherapistId: cases.currentTherapistId,
@@ -749,6 +795,13 @@ export async function closeCaseAction(
       .limit(1);
 
     if (!targetCase) {
+      return { success: false, error: "Case not found." };
+    }
+
+    const scope = await getScope(currentUser);
+    try {
+      scope.assertBranchAccess(targetCase.branchId);
+    } catch {
       return { success: false, error: "Case not found." };
     }
 
@@ -882,12 +935,19 @@ export async function addNoteAction(
 
   try {
     const [targetCase] = await db
-      .select({ id: cases.id, currentTherapistId: cases.currentTherapistId })
+      .select({ id: cases.id, branchId: cases.branchId, currentTherapistId: cases.currentTherapistId })
       .from(cases)
       .where(eq(cases.id, caseId))
       .limit(1);
 
     if (!targetCase) {
+      return { success: false, error: "Case not found." };
+    }
+
+    const scope = await getScope(currentUser);
+    try {
+      scope.assertBranchAccess(targetCase.branchId);
+    } catch {
       return { success: false, error: "Case not found." };
     }
 

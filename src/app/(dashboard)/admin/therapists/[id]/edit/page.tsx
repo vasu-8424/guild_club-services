@@ -2,8 +2,9 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { eq, and, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { users, therapistProfiles, cases } from "@/db/schema";
+import { users, therapistProfiles, cases, userBranches } from "@/db/schema";
 import { requireRole } from "@/lib/session";
+import { getScope } from "@/lib/scope";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { EditTherapistForm } from "../edit-therapist-form";
 import { ArrowLeft } from "lucide-react";
@@ -16,6 +17,7 @@ export default async function EditTherapistPage({
   params,
 }: EditTherapistPageProps) {
   const currentUser = await requireRole("admin", "super_admin");
+  const scope = await getScope(currentUser);
   const { id } = await params;
 
   const [therapist] = await db
@@ -36,6 +38,33 @@ export default async function EditTherapistPage({
 
   if (!therapist) {
     notFound();
+  }
+
+  // Enforce branch scope for admins (and when Super Admin has selected a branch)
+  const branchFilterIds = scope.activeBranchId
+    ? [scope.activeBranchId]
+    : scope.isSuperAdmin
+    ? null
+    : scope.allowedBranchIds;
+
+  if (branchFilterIds !== null) {
+    if (branchFilterIds.length === 0) {
+      notFound();
+    }
+    const [membership] = await db
+      .select({ id: userBranches.id })
+      .from(userBranches)
+      .where(
+        and(
+          eq(userBranches.userId, id),
+          sql`${userBranches.removedAt} IS NULL`,
+          sql`${userBranches.branchId} IN (${sql.join(branchFilterIds.map((b) => sql`${b}::uuid`), sql`, `)})`
+        )
+      )
+      .limit(1);
+    if (!membership) {
+      notFound();
+    }
   }
 
   // Count active cases

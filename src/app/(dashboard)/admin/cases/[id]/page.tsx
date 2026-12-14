@@ -15,6 +15,7 @@ import {
   casePhotos,
 } from "@/db/schema";
 import { requireRole } from "@/lib/session";
+import { getScope } from "@/lib/scope";
 import { formatUserName } from "@/lib/format-user";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -45,12 +46,14 @@ interface CaseDetailPageProps {
 
 export default async function AdminCaseDetailPage({ params }: CaseDetailPageProps) {
   const currentUser = await requireRole("admin", "super_admin");
+  const scope = await getScope(currentUser);
   const { id } = await params;
 
   // 1. Fetch case with client and current therapist
   const [caseRecord] = await db
     .select({
       id: cases.id,
+      branchId: cases.branchId,
       caseNumber: cases.caseNumber,
       patientId: cases.patientId,
       service: cases.service,
@@ -87,6 +90,12 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
     .limit(1);
 
   if (!caseRecord) {
+    notFound();
+  }
+
+  try {
+    scope.assertBranchAccess(caseRecord.branchId);
+  } catch {
     notFound();
   }
 
@@ -194,7 +203,23 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
     actorName: formatUserName(e.actorName, e.actorDeletedAt),
   }));
 
-  // 5. Fetch active therapists with capacities (excluding deleted)
+  // 5. Fetch active therapists with capacities (scoped to case branch, excluding deleted)
+  const therapistConditions = [
+    eq(users.role, "therapist"),
+    eq(users.isActive, true),
+    isNull(users.deletedAt),
+  ];
+  if (caseRecord.branchId) {
+    therapistConditions.push(
+      sql`EXISTS (
+        SELECT 1 FROM user_branches ub
+        WHERE ub.user_id = ${users.id}
+          AND ub.removed_at IS NULL
+          AND ub.branch_id = ${caseRecord.branchId}::uuid
+      )`
+    );
+  }
+
   const activeTherapists = await db
     .select({
       id: users.id,
@@ -204,8 +229,16 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
     })
     .from(users)
     .innerJoin(therapistProfiles, eq(users.id, therapistProfiles.userId))
-    .where(and(eq(users.role, "therapist"), eq(users.isActive, true), isNull(users.deletedAt)))
+    .where(and(...therapistConditions))
     .orderBy(users.name);
+
+  const openCountConditions = [
+    isNotNull(cases.currentTherapistId),
+    ne(cases.status, "completed"),
+  ];
+  if (caseRecord.branchId) {
+    openCountConditions.push(eq(cases.branchId, caseRecord.branchId));
+  }
 
   const openCasesCounts = await db
     .select({
@@ -213,12 +246,7 @@ export default async function AdminCaseDetailPage({ params }: CaseDetailPageProp
       count: sql<number>`count(*)::int`,
     })
     .from(cases)
-    .where(
-      and(
-        isNotNull(cases.currentTherapistId),
-        ne(cases.status, "completed")
-      )
-    )
+    .where(and(...openCountConditions))
     .groupBy(cases.currentTherapistId);
 
   const openCasesMap = new Map<string, number>();
