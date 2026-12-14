@@ -1,7 +1,8 @@
 import { requireRole } from "@/lib/session";
+import { getScope } from "@/lib/scope";
 import { db } from "@/db";
 import { users, branches, userBranches } from "@/db/schema";
-import { eq, isNull, and, asc } from "drizzle-orm";
+import { eq, isNull, and, asc, sql } from "drizzle-orm";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ interface AdminsPageProps {
 
 export default async function AdminsPage({ searchParams }: AdminsPageProps) {
   const currentUser = await requireRole("super_admin");
+  const scope = await getScope(currentUser);
 
   // Enforce super_admin only access at page level (also enforced in proxy)
   if (currentUser.role !== "super_admin") {
@@ -34,14 +36,19 @@ export default async function AdminsPage({ searchParams }: AdminsPageProps) {
   const resolvedParams = await searchParams;
   const showDeleted = resolvedParams.showDeleted === "true";
 
-  // Build the query condition based on showDeleted toggle
-  let whereCondition;
-  if (showDeleted) {
-    whereCondition = eq(users.role, "admin");
-  } else {
-    whereCondition = and(
-      eq(users.role, "admin"),
-      isNull(users.deletedAt)
+  // Build the query condition based on showDeleted toggle and active branch scope
+  const conditions = [eq(users.role, "admin")];
+  if (!showDeleted) {
+    conditions.push(isNull(users.deletedAt));
+  }
+  if (scope.activeBranchId) {
+    conditions.push(
+      sql`EXISTS (
+        SELECT 1 FROM user_branches ub
+        WHERE ub.user_id = ${users.id}
+          AND ub.removed_at IS NULL
+          AND ub.branch_id = ${scope.activeBranchId}::uuid
+      )`
     );
   }
 
@@ -57,7 +64,7 @@ export default async function AdminsPage({ searchParams }: AdminsPageProps) {
       createdAt: users.createdAt,
     })
     .from(users)
-    .where(whereCondition)
+    .where(and(...conditions))
     .orderBy(users.name);
 
   // Fetch active branches for editing access
@@ -139,6 +146,7 @@ export default async function AdminsPage({ searchParams }: AdminsPageProps) {
               </h2>
               <p className="text-[11px] text-slate-500">
                 {adminList.length} administrator{adminList.length === 1 ? "" : "s"}
+                {scope.activeBranch ? ` in ${scope.activeBranch.name}` : ""}
                 {showDeleted && " (including deactivated accounts)"}
               </p>
             </div>

@@ -64,21 +64,27 @@ export default async function AdminCasesPage({ searchParams }: CasesPageProps) {
 
   const todayIST = getTodayIST();
 
-  // Fetch therapists for filter dropdown (scoped to Admin's branches for Admin)
-  const allTherapists = currentUser.role === "admin"
-    ? await db
-        .select({ id: users.id, name: users.name })
-        .from(userBranches)
-        .innerJoin(users, eq(users.id, userBranches.userId))
-        .where(
-          and(
-            inArray(userBranches.branchId, scope.allowedBranchIds),
-            isNull(userBranches.removedAt),
-            eq(users.role, "therapist"),
-            isNull(users.deletedAt)
+  // Fetch therapists for filter dropdown (scoped to active branch)
+  const therapistBranchIds = scope.activeBranchId
+    ? [scope.activeBranchId]
+    : scope.allowedBranchIds;
+
+  const allTherapists = currentUser.role === "admin" || scope.activeBranchId
+    ? therapistBranchIds.length > 0
+      ? await db
+          .select({ id: users.id, name: users.name })
+          .from(userBranches)
+          .innerJoin(users, eq(users.id, userBranches.userId))
+          .where(
+            and(
+              inArray(userBranches.branchId, therapistBranchIds),
+              isNull(userBranches.removedAt),
+              eq(users.role, "therapist"),
+              isNull(users.deletedAt)
+            )
           )
-        )
-        .orderBy(asc(users.name))
+          .orderBy(asc(users.name))
+      : []
     : await db
         .select({ id: users.id, name: users.name })
         .from(users)

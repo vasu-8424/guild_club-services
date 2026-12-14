@@ -1,20 +1,33 @@
 import { NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/session";
+import { getScope } from "@/lib/scope";
 import { createAdminAction } from "@/lib/actions/admin-actions";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { eq, and, isNull, desc } from "drizzle-orm";
+import { eq, and, isNull, desc, sql } from "drizzle-orm";
 
 export async function GET(req: Request) {
   const auth = await requireApiRole("super_admin");
   if (auth.errorResponse) return auth.errorResponse;
 
+  const scope = await getScope(auth.user);
   const { searchParams } = new URL(req.url);
   const showDeleted = searchParams.get("showDeleted") === "true";
 
-  const condition = showDeleted
-    ? eq(users.role, "admin")
-    : and(eq(users.role, "admin"), isNull(users.deletedAt));
+  const conditions = [eq(users.role, "admin")];
+  if (!showDeleted) {
+    conditions.push(isNull(users.deletedAt));
+  }
+  if (scope.activeBranchId) {
+    conditions.push(
+      sql`EXISTS (
+        SELECT 1 FROM user_branches ub
+        WHERE ub.user_id = ${users.id}
+          AND ub.removed_at IS NULL
+          AND ub.branch_id = ${scope.activeBranchId}::uuid
+      )`
+    );
+  }
 
   const rawAdmins = await db
     .select({
@@ -27,7 +40,7 @@ export async function GET(req: Request) {
       createdAt: users.createdAt,
     })
     .from(users)
-    .where(condition)
+    .where(and(...conditions))
     .orderBy(desc(users.createdAt));
 
   const admins = rawAdmins.map((adm) => ({

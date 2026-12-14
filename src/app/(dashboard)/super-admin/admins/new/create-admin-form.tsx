@@ -82,11 +82,7 @@ export function CreateAdminForm({
 
   const handleToggleBranch = (branchId: string) => {
     setBranchError(null);
-    setSelectedBranchIds((prev) =>
-      prev.includes(branchId)
-        ? prev.filter((id) => id !== branchId)
-        : [...prev, branchId]
-    );
+    setSelectedBranchIds([branchId]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
